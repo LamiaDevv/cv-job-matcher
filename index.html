@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A privacy-first Arabic and English resume-to-job description matcher.">
+<meta name="theme-color" content="#f6f5f1">
+<title>مراجع السيرة الذاتية مقابل الوظيفة</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--ink:#1d1d1b;--mute:#6b6a64;--line:#e2e0d8;--acc:#0f6e56;--accbg:#e1f5ee;--bad:#a32d2d;--badbg:#fcebeb;--warn:#854f0b;--warnbg:#faeeda}
+@media (prefers-color-scheme:dark){:root{--bg:#171715;--card:#212120;--ink:#f1efe8;--mute:#a09f97;--line:#3a3a37;--acc:#5dcaa5;--accbg:#0b3a2e;--bad:#f09595;--badbg:#3d1a1a;--warn:#fac775;--warnbg:#3b2a0c;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI",Tahoma,"Noto Naskh Arabic",system-ui,sans-serif;line-height:1.7}
+main{max-width:800px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.5rem;margin:8px 0 4px}h2{font-size:1.05rem;margin:0 0 10px}
+.sub,.hint{color:var(--mute)}.hint{font-size:.85rem}.sub{margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:640px){.grid{grid-template-columns:1fr}}
+label{display:block;font-weight:600;margin-bottom:6px}
+textarea{width:100%;min-height:220px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;resize:vertical}
+button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px}
+button.main{background:var(--acc);color:var(--bg);border-color:var(--acc);font-weight:700;width:100%;padding:12px;font-size:1.05rem}
+#res{display:none}
+.top{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.ring{width:118px;height:118px;border-radius:50%;display:grid;place-items:center;flex:none;background:conic-gradient(var(--acc) calc(var(--p)*1%),var(--line) 0)}
+.ring div{width:92px;height:92px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:1.9rem;font-weight:800}
+.bars{flex:1;min-width:220px}
+.bar{margin:6px 0;font-size:.9rem}.bar i{display:block;height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:2px}
+.bar i b{display:block;height:100%;background:var(--acc)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:3px 10px;border-radius:999px;font-size:.9rem;background:var(--accbg);color:var(--acc)}
+.chip.bad{background:var(--badbg);color:var(--bad)}.chip.mid{background:var(--warnbg);color:var(--warn)}
+ul{margin:0;padding-inline-start:20px}li{margin-bottom:4px}
+.ck{display:flex;gap:8px;margin:4px 0}.ck span:first-child{flex:none}
+.ok{color:var(--acc)}.no{color:var(--bad)}
+</style>
+</head>
+<body>
+<main>
+<h1>مراجع السيرة الذاتية مقابل الوظيفة</h1>
+<p class="sub">يشتغل بالكامل داخل متصفحك. بدون سيرفر وبدون API، وبياناتك ما تطلع من جهازك.</p>
+<div class="grid">
+  <div class="card"><label for="cv">سيرتك الذاتية</label><textarea id="cv" placeholder="الصق نص سيرتك…"></textarea>
+  <input type="file" id="file" accept=".txt,.md"> <span class="hint">أو ملف .txt أو .md</span></div>
+  <div class="card"><label for="jd">وصف الوظيفة</label><textarea id="jd" placeholder="الصق نص إعلان الوظيفة…"></textarea>
+  <div class="hint">السطر اللي فيه «يفضل» أو «preferred» يُحسب ميزة إضافية مو شرط.</div></div>
+</div>
+<button class="main" id="go">حلّل التطابق</button>
+
+<div id="res" style="margin-top:14px">
+  <div class="card top"><div class="ring" id="ring"><div id="score"></div></div>
+    <div class="bars" id="bars"></div></div>
+  <div class="card"><h2>✓ مهارات متطابقة</h2><div class="chips" id="matched"></div></div>
+  <div class="card"><h2>✗ مهارات ناقصة</h2><div class="chips" id="missing"></div>
+    <div class="hint" style="margin-top:8px">أحمر = مطلوبة، برتقالي = يفضل.</div></div>
+  <div class="card"><h2>كلمات مهمة في الإعلان غايبة عن سيرتك</h2><div class="chips" id="kw"></div></div>
+  <div class="card"><h2>الخبرة</h2><div id="exp"></div></div>
+  <div class="card"><h2>فحص قابلية القراءة (ATS)</h2><div id="ats"></div></div>
+  <div class="card"><h2>خطوات التحسين</h2><ul id="tips"></ul></div>
+  <button id="copy">نسخ التقرير</button>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+const norm=s=>s.toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه");
+const SK=[["JavaScript",["javascript","js","جافاسكربت"]],["TypeScript",["typescript"]],["Python",["python","بايثون"]],["Java",["java"]],["C++",["c++"]],["C#",["c#"]],["PHP",["php"]],["Go",["golang"]],["Swift",["swift"]],["Kotlin",["kotlin"]],["SQL",["sql","mysql","postgresql","postgres"]],["NoSQL",["nosql","mongodb"]],["HTML",["html"]],["CSS",["css","sass","tailwind"]],["React",["react","react.js","reactjs"]],["Angular",["angular"]],["Vue",["vue","vue.js"]],["Node.js",["node.js","nodejs","node"]],["Django",["django"]],["Flask",["flask"]],["Spring",["spring","spring boot"]],[".NET",[".net","asp.net"]],["REST API",["rest","restful","api","apis"]],["GraphQL",["graphql"]],["Git",["git","github","gitlab"]],["Docker",["docker"]],["Kubernetes",["kubernetes","k8s"]],["AWS",["aws","amazon web services"]],["Azure",["azure"]],["GCP",["gcp","google cloud"]],["Linux",["linux","لينكس"]],["CI/CD",["ci/cd","jenkins","github actions"]],["Testing",["testing","unit test","jest","pytest","اختبار"]],["Agile",["agile","scrum","اجايل"]],["Machine Learning",["machine learning","ml","تعلم الي"]],["Data Analysis",["data analysis","تحليل البيانات","analytics"]],["Excel",["excel","اكسل"]],["Power BI",["power bi","powerbi"]],["Tableau",["tableau"]],["Pandas",["pandas","numpy"]],["Figma",["figma"]],["UI/UX",["ui/ux","ux","ui design","تجربه المستخدم"]],["Photoshop",["photoshop","illustrator"]],["Cybersecurity",["cybersecurity","security","الامن السيبراني","penetration"]],["Networking",["networking","cisco","ccna","الشبكات"]],["Project Management",["project management","pmp","ادارة المشاريع"]],["Communication",["communication","التواصل"]],["Leadership",["leadership","قياده","team lead"]],["Teamwork",["teamwork","العمل الجماعي","فريق"]],["Problem Solving",["problem solving","حل المشكلات"]],["Time Management",["time management","ادارة الوقت"]],["Customer Service",["customer service","خدمه العملاء"]],["Sales",["sales","المبيعات"]],["Marketing",["marketing","التسويق","seo"]],["Accounting",["accounting","المحاسبه","quickbooks"]],["SAP",["sap","erp"]],["Arabic",["arabic","اللغه العربيه"]],["English",["english","اللغه الانجليزيه","الانجليزيه"]]];
+const STOP=new Set("the and for with you our are will have has this that from your all any can able work team ability strong good experience years year plus using use per such including etc job role candidate مع في من الي على هذا هذه او ان كان يجب لدي لديه عن الى كل بين ذلك التي الذي ثم قد ما لا نحن انت سنه سنوات خبره".split(" ").map(norm));
+const PREF=/preferred|nice to have|a plus|bonus|advantage|يفضل|ميزه|افضليه|مفضل/;
+const VERBS="led built developed managed designed improved increased reduced launched created implemented delivered analyzed optimized automated ادرت طورت بنيت قدت حسنت اطلقت نفذت صممت زدت خفضت انجزت".split(" ");
+const has=(t,a)=>new RegExp("(?<![\\p{L}\\p{N}])"+esc(norm(a))+"(?![\\p{L}\\p{N}])","u").test(t);
+const stem=w=>w.replace(/^ال/,"").replace(/(ing|es|s)$/,"");
+const toks=t=>(t.match(/[\p{L}\p{N}#+.]+/gu)||[]).map(w=>w.replace(/^\.+|\.+$/g,"")).filter(Boolean);
+
+$("file").addEventListener("change",async e=>{const f=e.target.files[0];if(f)$("cv").value=await f.text();});
+
+function analyze(cvRaw,jdRaw){
+  const cv=norm(cvRaw),jd=norm(jdRaw);
+  const lines=jdRaw.split(/\n|[.؟!]/).map(norm);
+  const req=[],pref=[],matched=[],miss=[];
+  for(const[n,al]of SK){
+    if(!al.some(a=>has(jd,a)))continue;
+    const isPref=lines.filter(l=>al.some(a=>has(l,a))).every(l=>PREF.test(l));
+    (isPref?pref:req).push(n);
+    const inCv=al.some(a=>has(cv,a));
+    if(inCv)matched.push(n);else miss.push({n,pref:isPref});
+  }
+  const wTot=req.length+pref.length*.5;
+  const wHit=req.filter(n=>matched.includes(n)).length+pref.filter(n=>matched.includes(n)).length*.5;
+  const skillPct=wTot?Math.round(wHit/wTot*100):null;
+  // generic keywords
+  const known=new Set(SK.flatMap(([n,a])=>a.map(norm)));
+  const freq={};toks(jd).forEach(w=>{if(w.length>2&&!STOP.has(w)&&!known.has(w)&&!/^\d+$/.test(w))freq[stem(w)]=(freq[stem(w)]||0)+1;});
+  const cvSet=new Set(toks(cv).map(stem));
+  const kws=Object.entries(freq).filter(([,c])=>c>=2).sort((a,b)=>b[1]-a[1]).slice(0,15).map(e=>e[0]);
+  const kwMiss=kws.filter(w=>!cvSet.has(w)),kwPct=kws.length?Math.round((kws.length-kwMiss.length)/kws.length*100):null;
+  // experience
+  const yr=t=>[...t.matchAll(/(\d{1,2})\s*\+?\s*(?:years|year|yrs|سنوات|سنه|سنة)/g)].map(m=>+m[1]);
+  const need=Math.max(0,...yr(jd)),have=Math.max(0,...yr(cv));
+  // ATS
+  const words=toks(cv).length;
+  const ats=[
+    [/[\w.+-]+@[\w-]+\.[\w.]+/.test(cvRaw),"بريد إلكتروني واضح","أضف بريدك الإلكتروني في أعلى السيرة."],
+    [/\+?\d[\d\s\-()]{7,}/.test(cvRaw),"رقم جوال","أضف رقم جوال للتواصل."],
+    [/experience|employment|الخبر|خبرات/.test(cv),"قسم الخبرات","أضف قسم «الخبرات العملية» بعنوان واضح."],
+    [/education|bachelor|بكالوريوس|التعليم|المؤهل/.test(cv),"قسم التعليم","أضف قسم «التعليم» بعنوان واضح."],
+    [/skills|المهارات/.test(cv),"قسم المهارات","أضف قسم «المهارات» وارصد فيه المهارات المطلوبة."],
+    [/summary|objective|profile|نبذه|ملخص|الهدف/.test(cv),"ملخص مهني","اكتب ملخصًا من 2-3 أسطر يستهدف هذه الوظيفة."],
+    [(cvRaw.match(/\d+\s*%|\d+\s*\+|\$\s*\d+|\b\d{2,}\b/g)||[]).length>=3,"أرقام وإنجازات قابلة للقياس","اكتب إنجازاتك بأرقام (زودت المبيعات 20%، خدمت 500 عميل…)."],
+    [VERBS.filter(v=>has(cv,v)).length>=3,"أفعال إنجاز قوية","ابدأ نقاط الخبرة بأفعال مثل: طورت، قدت، حسّنت، led, built."],
+    [words>=250&&words<=900,"طول مناسب (250-900 كلمة)",words<250?"السيرة قصيرة، فصّل خبراتك ومشاريعك.":"السيرة طويلة، اختصر على الأهم."],
+    [/linkedin|github|portfolio|لينكد/.test(cv),"رابط لينكدإن أو أعمال","أضف رابط LinkedIn أو GitHub أو معرض أعمال."]
+  ];
+  const atsPct=Math.round(ats.filter(a=>a[0]).length/ats.length*100);
+  const parts=[[skillPct,.6],[kwPct,.2],[atsPct,.2]].filter(p=>p[0]!==null);
+  const sw=parts.reduce((s,p)=>s+p[1],0);
+  const score=Math.round(parts.reduce((s,p)=>s+p[0]*p[1],0)/sw);
+  return{score,skillPct,kwPct,atsPct,matched,miss,kwMiss,need,have,ats,reqN:req.length,prefN:pref.length};
+}
+function chips(id,arr,cls){const b=$(id);b.textContent="";arr.forEach(x=>{const s=document.createElement("span");s.className="chip "+(cls?cls(x):"");s.textContent=typeof x==="string"?x:x.n;b.appendChild(s)});if(!arr.length)b.textContent="—";}
+let report="";
+$("go").addEventListener("click",()=>{
+  const cv=$("cv").value.trim(),jd=$("jd").value.trim();
+  if(cv.length<80||jd.length<80){alert("الصق نص السيرة ووصف الوظيفة كاملين.");return;}
+  const r=analyze(cv,jd);
+  $("ring").style.setProperty("--p",r.score);$("score").textContent=r.score+"%";
+  const bars=[["المهارات",r.skillPct],["الكلمات المفتاحية",r.kwPct],["جاهزية السيرة (ATS)",r.atsPct]];
+  const bb=$("bars");bb.textContent="";
+  bars.forEach(([n,v])=>{const d=document.createElement("div");d.className="bar";d.append(n+": "+(v===null?"لا يوجد ما يُقاس":v+"%"));const i=document.createElement("i"),b=document.createElement("b");b.style.width=(v||0)+"%";i.appendChild(b);d.appendChild(i);bb.appendChild(d)});
+  chips("matched",r.matched);chips("missing",r.miss,x=>x.pref?"mid":"bad");chips("kw",r.kwMiss,()=>"mid");
+  $("exp").textContent=r.need?(r.have?(r.have>=r.need?`المطلوب ${r.need} سنوات وسيرتك تذكر ${r.have}. ممتاز.`:`المطلوب ${r.need} سنوات وسيرتك تذكر ${r.have}. وضّح مشاريعك لتغطية الفرق.`):`الإعلان يطلب ${r.need} سنوات، وسيرتك ما تذكر عدد سنوات الخبرة صراحة. اكتبها في الملخص.`):"الإعلان ما يحدد سنوات خبرة.";
+  const at=$("ats");at.textContent="";
+  r.ats.forEach(([ok,t,tip])=>{const d=document.createElement("div");d.className="ck";const a=document.createElement("span");a.className=ok?"ok":"no";a.textContent=ok?"✓":"✗";const b=document.createElement("span");b.textContent=ok?t:t+" — "+tip;d.append(a,b);at.appendChild(d)});
+  const tips=[];
+  r.miss.filter(x=>!x.pref).forEach(x=>tips.push(`أضف «${x.n}» لقسم المهارات، وأثبتها بمشروع أو إنجاز، إذا كنت تعرفها فعلًا.`));
+  if(r.kwMiss.length)tips.push("استخدم كلمات الإعلان نفسها في وصف خبراتك: "+r.kwMiss.slice(0,6).join("، ")+".");
+  r.ats.filter(a=>!a[0]).slice(0,3).forEach(a=>tips.push(a[2]));
+  if(!tips.length)tips.push("سيرتك قوية لهذه الوظيفة. راجع الصياغة وأرسلها.");
+  const ul=$("tips");ul.textContent="";tips.forEach(t=>{const li=document.createElement("li");li.textContent=t;ul.appendChild(li)});
+  report=`نسبة التطابق: ${r.score}%\nمتطابق: ${r.matched.join("، ")||"-"}\nناقص: ${r.miss.map(x=>x.n).join("، ")||"-"}\n\nخطوات التحسين:\n- ${tips.join("\n- ")}`;
+  $("res").style.display="block";$("res").scrollIntoView({behavior:"smooth"});
+});
+$("copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(report);$("copy").textContent="تم النسخ ✓"}catch(_){$("copy").textContent="تعذّر النسخ"}});
+</script>
+</body>
+</html>
